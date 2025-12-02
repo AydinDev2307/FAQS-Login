@@ -11,7 +11,7 @@ const Header = () => {
 
   useEffect(() => {
     const access = localStorage.getItem('access_token');
-    const refresh = localStorage.getItem('refresh');
+    const refresh = localStorage.getItem('refresh_token');
 
     if (access && refresh) {
       setIsAuth();

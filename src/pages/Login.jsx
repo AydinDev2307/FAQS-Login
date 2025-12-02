@@ -4,6 +4,8 @@ import { LOGIN } from '../api/API';
 import { notifications } from '@mantine/notifications';
 import UseAuthStore from '../store/UseAuthStore';
 import { Navigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+
 const Login = () => {
   const { login, isAuth } = UseAuthStore();
   const { mutate: loginMut } = useMutation({
@@ -12,40 +14,57 @@ const Login = () => {
       return res.data;
     },
   });
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    defaultValues: {
+      username: 'emilys',
+      password: 'emilyspass',
+    },
+  });
+
   if (isAuth) return <Navigate to="/" />;
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const body = {
-      username: e.target[0].value,
-      password: e.target[1].value,
-    };
-    loginMut(body, {
-      onSuccess: (res) => {
-        login(res);
-      },
-      onError: (err) => {
-        notifications.show({
-          title: err.response?.data?.message || 'Xatolik',
-          color: 'red',
-        });
-      },
-    });
+
+  const onSubmit = (data) => {
+    loginMut(
+      { username: data.username, password: data.password },
+      {
+        onSuccess: (res) => {
+          login(res);
+        },
+        onError: (err) => {
+          notifications.show({
+            title: err.response?.data?.message || 'Xatolik',
+            color: 'red',
+          });
+        },
+      }
+    );
   };
+
   return (
-    <>
-      <Container>
-        <form onSubmit={handleSubmit}>
-          <Input
-            type="text"
-            name="username"
-            placeholder="Username"
-            defaultValue="emilys"
-          />
-          <PasswordInput placeholder="Password" defaultValue="emilyspass" />
-          <Button type="submit">Login</Button>
-        </form>
-      </Container>
-    </>
+    <Container size="xs" py="md">
+      <form onSubmit={handleSubmit(onSubmit)}>
+        <Input
+          placeholder="Username"
+          mb="sm"
+          {...register('username', { required: 'Username majburiy' })}
+          error={errors.username ? errors.username.message : null}
+        />
+        <PasswordInput
+          placeholder="Password"
+          mb="sm"
+          {...register('password', { required: 'Password majburiy' })}
+          error={errors.password ? errors.password.message : null}
+        />
+        <Button type="submit" fullWidth>
+          Login
+        </Button>
+      </form>
+    </Container>
   );
 };
 

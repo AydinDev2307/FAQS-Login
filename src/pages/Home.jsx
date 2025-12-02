@@ -13,12 +13,23 @@ import {
 import { notifications } from '@mantine/notifications';
 import { queryClient } from '../main';
 import { useState } from 'react';
+import UseAuthStore from '../store/UseAuthStore';
+import { useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
 
 const Home = () => {
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [editingFaq, setEditingFaq] = useState(null);
+  const { isAuth } = UseAuthStore();
+  const navigate = useNavigate();
 
+  const authCheck = () => {
+    if (!isAuth) {
+      navigate('/login');
+      return false;
+    }
+    return true;
+  };
+
+  const [editingFaq, setEditingFaq] = useState(null);
   const [addModalOpened, setAddModalOpened] = useState(false);
   const [editModalOpened, setEditModalOpened] = useState(false);
 
@@ -52,22 +63,32 @@ const Home = () => {
     },
   });
 
-  const handleAdd = (e) => {
-    e.preventDefault();
-    if (!question || !answer) return;
+  const {
+    register: registerAdd,
+    handleSubmit: handleSubmitAdd,
+    formState: { errors: errorsAdd },
+    reset: resetAdd,
+  } = useForm();
+
+  const {
+    register: registerEdit,
+    handleSubmit: handleSubmitEdit,
+    formState: { errors: errorsEdit },
+    reset: resetEdit,
+    setValue,
+  } = useForm();
+
+  const handleAdd = (data) => {
+    if (!authCheck()) return;
 
     createFaq(
-      { question, answer },
+      { question: data.question, answer: data.answer },
       {
         onSuccess: () => {
-          setQuestion('');
-          setAnswer('');
+          resetAdd();
           setAddModalOpened(false);
           queryClient.invalidateQueries({ queryKey: ['faqs'] });
-          notifications.show({
-            title: 'Yaratildi',
-            color: 'green',
-          });
+          notifications.show({ title: 'Yaratildi', color: 'green' });
         },
         onError: (err) => {
           notifications.show({
@@ -79,23 +100,21 @@ const Home = () => {
     );
   };
 
-  const handleUpdate = (e) => {
-    e.preventDefault();
-    if (!question || !answer || !editingFaq) return;
+  const handleUpdate = (data) => {
+    if (!authCheck() || !editingFaq) return;
 
     updateFaq(
-      { id: editingFaq.id, body: { question, answer } },
+      {
+        id: editingFaq.id,
+        body: { question: data.question, answer: data.answer },
+      },
       {
         onSuccess: () => {
-          setQuestion('');
-          setAnswer('');
+          resetEdit();
           setEditingFaq(null);
           setEditModalOpened(false);
           queryClient.invalidateQueries({ queryKey: ['faqs'] });
-          notifications.show({
-            title: 'Tahrirlandi',
-            color: 'blue',
-          });
+          notifications.show({ title: 'Tahrirlandi', color: 'blue' });
         },
         onError: (err) => {
           notifications.show({
@@ -108,12 +127,11 @@ const Home = () => {
   };
 
   const handleDelete = (id) => {
+    if (!authCheck()) return;
+
     deleteFaq(id, {
       onSuccess: () => {
-        notifications.show({
-          title: "O'chirildi",
-          color: 'green',
-        });
+        notifications.show({ title: "O'chirildi", color: 'green' });
         queryClient.invalidateQueries({ queryKey: ['faqs'] });
       },
       onError: (err) => {
@@ -126,35 +144,66 @@ const Home = () => {
   };
 
   const handleEdit = (faq) => {
+    if (!authCheck()) return;
+
     setEditingFaq(faq);
-    setQuestion(faq.question);
-    setAnswer(faq.answer);
+    setValue('question', faq.question);
+    setValue('answer', faq.answer);
     setEditModalOpened(true);
   };
 
+  if (!isAuth) {
+    return (
+      <Container size="sm" py="md">
+        <Card
+          shadow="sm"
+          padding="lg"
+          radius="md"
+          withBorder
+          style={{
+            background: '#f8f9fa',
+            border: '1px solid #ccc',
+            textAlign: 'center',
+            color: '#333',
+          }}>
+          <Text size="lg" mb="md">
+            FAQ'larni ko‘rish uchun avval login qiling
+          </Text>
+          <Button
+            size="md"
+            onClick={() => navigate('/login')}
+            style={{ background: '#e0e0e0', color: '#333' }}>
+            Login sahifasiga o‘tish
+          </Button>
+        </Card>
+      </Container>
+    );
+  }
+
   return (
     <Container size="sm" py="md">
-      <Card
-        shadow="xl"
-        padding="lg"
-        mb="md"
-        radius="md"
-        withBorder
-        style={{
-          background: 'linear-gradient(135deg, #0ff, #f0f)',
-          color: '#fff',
-          boxShadow: '0 0 20px #0ff, 0 0 40px #f0f',
-          border: '1px solid #0ff',
-          textAlign: 'center',
-        }}>
-        <Button
-          size="md"
-          color="cyan"
-          onClick={() => setAddModalOpened(true)}
-          style={{ background: '#0ff', color: '#000' }}>
-          + Qo'shish
-        </Button>
-      </Card>
+      {isAuth && (
+        <Card
+          shadow="sm"
+          padding="lg"
+          mb="md"
+          radius="md"
+          withBorder
+          style={{
+            background: '#f8f9fa',
+            color: '#333',
+            border: '1px solid #ccc',
+            textAlign: 'center',
+          }}>
+          <Button
+            size="md"
+            color="gray"
+            onClick={() => setAddModalOpened(true)}
+            style={{ background: '#e0e0e0', color: '#333' }}>
+            + Qo'shish
+          </Button>
+        </Card>
+      )}
 
       <Accordion variant="filled" radius="md" multiple>
         {faqs.map((faq, index) => (
@@ -162,10 +211,10 @@ const Home = () => {
             key={faq.id}
             value={faq.question}
             style={{
-              background: 'rgba(0,0,0,0.7)',
-              border: '1px solid #0ff',
+              background: '#fff',
+              border: '1px solid #ccc',
               marginBottom: '8px',
-              color: '#fff',
+              color: '#333',
             }}>
             <Accordion.Control>
               <Flex justify="space-between" align="center" w="100%">
@@ -205,27 +254,26 @@ const Home = () => {
         opened={addModalOpened}
         onClose={() => {
           setAddModalOpened(false);
-          setQuestion('');
-          setAnswer('');
+          resetAdd();
         }}
         title="Yangi FAQ Qo'shish"
-        overlayBlur={3}
+        overlayBlur={2}
         overlayColor="#000"
-        overlayOpacity={0.55}>
-        <form onSubmit={handleAdd}>
+        overlayOpacity={0.3}>
+        <form onSubmit={handleSubmitAdd(handleAdd)}>
           <Input
             placeholder="Savol"
             mb="sm"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            {...registerAdd('question', { required: 'Savol majburiy' })}
+            error={errorsAdd.question ? errorsAdd.question.message : null}
           />
           <Input
             placeholder="Javob"
             mb="sm"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
+            {...registerAdd('answer', { required: 'Javob majburiy' })}
+            error={errorsAdd.answer ? errorsAdd.answer.message : null}
           />
-          <Button type="submit" fullWidth color="green">
+          <Button type="submit" fullWidth color="gray">
             Qo'shish
           </Button>
         </form>
@@ -235,28 +283,27 @@ const Home = () => {
         opened={editModalOpened}
         onClose={() => {
           setEditModalOpened(false);
+          resetEdit();
           setEditingFaq(null);
-          setQuestion('');
-          setAnswer('');
         }}
         title="FAQ Tahrirlash"
-        overlayBlur={3}
+        overlayBlur={2}
         overlayColor="#000"
-        overlayOpacity={0.55}>
-        <form onSubmit={handleUpdate}>
+        overlayOpacity={0.3}>
+        <form onSubmit={handleSubmitEdit(handleUpdate)}>
           <Input
             placeholder="Savol"
             mb="sm"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            {...registerEdit('question', { required: 'Savol majburiy' })}
+            error={errorsEdit.question ? errorsEdit.question.message : null}
           />
           <Input
             placeholder="Javob"
             mb="sm"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
+            {...registerEdit('answer', { required: 'Javob majburiy' })}
+            error={errorsEdit.answer ? errorsEdit.answer.message : null}
           />
-          <Button type="submit" fullWidth color="blue">
+          <Button type="submit" fullWidth color="gray">
             Saqlash
           </Button>
         </form>
